@@ -1,4 +1,6 @@
-import std/[asyncdispatch, asyncfile, asynchttpserver, mimetypes, os, strutils, uri]
+import
+  std/
+    [asyncdispatch, asyncfile, asyncnet, asynchttpserver, mimetypes, os, strutils, uri]
 
 proc getMimeType*(path: string): string =
   let db = newMimetypes()
@@ -16,12 +18,39 @@ proc respondError(
   var headers = newHttpHeaders(
     @[
       ("Content-Type", "text/plain; charset=utf-8"),
-      ("Content-Length", $message.len),
-      ("Connection", "close"),
+      ("Content-Length", $message.len), # ("Connection", "close"),
     ] & extraHeaders
   )
 
   await req.respond(code, message, headers)
+
+proc sendFileStream(
+    req: Request, file: AsyncFile, fileSize: int64, headers: HttpHeaders
+) {.async.} =
+  const chunkSize = 64 * 1024
+
+  var responseHeaders = newHttpHeaders()
+  for name, value in headers:
+    if name.toLowerAscii != "content-length":
+      responseHeaders[name] = value
+  responseHeaders["Content-Length"] = $fileSize
+
+  var response = "HTTP/1.1 " & $Http200 & "\c\L"
+  for name, value in responseHeaders:
+    response.add(name & ": " & value & "\c\L")
+  response.add("\c\L")
+
+  await asyncnet.send(req.client, response)
+
+  var remaining = fileSize
+  while remaining > 0:
+    let bytesToRead = min(chunkSize.int64, remaining).int
+    let chunk = await file.read(bytesToRead)
+    if chunk.len == 0:
+      raise newException(IOError, "File ended before the expected Content-Length")
+
+    await asyncnet.send(req.client, chunk)
+    remaining -= chunk.len.int64
 
 proc serveDir*(req: Request, staticDir: string, cacheDays: int) {.async.} =
   # GET / HEAD only
@@ -101,8 +130,7 @@ proc serveDir*(req: Request, staticDir: string, cacheDays: int) {.async.} =
     var headerPairs = @[
       ("Content-Type", contentType),
       ("Content-Length", $fileSize),
-      ("Accept-Ranges", "none"),
-      ("Connection", "close"),
+      ("Accept-Ranges", "none"), # ("Connection", "close"),
     ]
 
     if cacheDays > 0 and not contentType.startsWith("text/html"):
@@ -115,9 +143,7 @@ proc serveDir*(req: Request, staticDir: string, cacheDays: int) {.async.} =
       await req.respond(Http200, "", headers)
       return
 
-    # GET: read binary-safe data
-    let body = await file.readAll()
-
-    await req.respond(Http200, body, headers)
+    # GET: stream the file
+    await sendFileStream(req, file, fileSize, headers)
   finally:
     file.close()

@@ -14,7 +14,7 @@ proc defaultCli*(): Cli =
 proc parseArgs*(): Cli =
   result = defaultCli()
 
-  var p = initOptParser()
+  var p = initOptParser(shortNoVal = {'g'}, longNoVal = @["gzip"], mode = LaxMode)
 
   while true:
     p.next()
