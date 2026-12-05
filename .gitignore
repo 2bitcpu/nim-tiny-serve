@@ -1,0 +1,8 @@
+nimcache/
+nimbledeps/
+build/
+*.exe
+*.out
+*.dll
+*.so
+*.dylib

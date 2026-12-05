@@ -1,0 +1,15 @@
+# GitやIDEの設定
+.git
+.gitignore
+.vscode
+
+# Docker関連
+Dockerfile
+dockerfile
+.dockerignore
+
+# Nimのビルド生成物やキャッシュ
+nimcache/
+*.exe
+*.out
+build/
