@@ -42,10 +42,14 @@ RUN strip --strip-all \
     build/musl/tiny-serve \
     && upx --best --lzma build/musl/tiny-serve
 
+RUN mkdir -p /html/img
+RUN mkdir -p /html/css
+
 FROM scratch
 
 COPY --from=builder /usr/src/app/build/musl/tiny-serve /tiny-serve
-COPY ./html /html
+COPY --from=builder /html /html
+COPY ./html/* /html/
 
 EXPOSE 3060
 
