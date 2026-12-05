@@ -28,7 +28,7 @@ proc main(cli: Cli) {.async.} =
   echo "Serving: ", cli.staticDir
 
   proc callback(req: Request) {.async.} =
-    await serveDir(req, cli.staticDir)
+    await serveDir(req, cli.staticDir, cli.cacheDays)
 
   var pendingAccept: Future[void]
   while not shutdownRequested.load(moRelaxed):

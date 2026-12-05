@@ -23,7 +23,7 @@ proc respondError(
 
   await req.respond(code, message, headers)
 
-proc serveDir*(req: Request, staticDir: string) {.async.} =
+proc serveDir*(req: Request, staticDir: string, cacheDays: int) {.async.} =
   # GET / HEAD only
   if req.reqMethod notin {HttpGet, HttpHead}:
     await respondError(req, Http405, "Method Not Allowed", @[("Allow", "GET, HEAD")])
@@ -98,14 +98,17 @@ proc serveDir*(req: Request, staticDir: string) {.async.} =
     let fileSize = file.getFileSize()
     let contentType = getMimeType(realPath)
 
-    let headers = newHttpHeaders(
-      [
-        ("Content-Type", contentType),
-        ("Content-Length", $fileSize),
-        ("Accept-Ranges", "none"),
-        ("Connection", "close"),
-      ]
-    )
+    var headerPairs = @[
+      ("Content-Type", contentType),
+      ("Content-Length", $fileSize),
+      ("Accept-Ranges", "none"),
+      ("Connection", "close"),
+    ]
+
+    if cacheDays > 0 and not contentType.startsWith("text/html"):
+      headerPairs.add(("Cache-Control", "public, max-age=" & $(cacheDays * 86400)))
+
+    let headers = newHttpHeaders(headerPairs)
 
     # HEAD: headers only
     if req.reqMethod == HttpHead:
