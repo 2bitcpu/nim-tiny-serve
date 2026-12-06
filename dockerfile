@@ -25,6 +25,7 @@ RUN nim c \
     --gcc.exe:musl-gcc \
     --gcc.linkerexe:musl-gcc \
     -d:release \
+    -d:useMalloc \
     --opt:size \
     --mm:arc \
     --stackTrace:off \
